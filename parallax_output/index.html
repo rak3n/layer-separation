@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parallax Depth Scene</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            overflow-x: hidden;
+            overflow-y: auto;
+            background: #0a0a0a;
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .scene-wrapper {
+            width: 100%;
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+
+        .scene-container {
+            position: relative;
+            width: 100%;
+            height: 0;
+            padding-bottom: 644.58%; /* Maintain original aspect ratio */
+            overflow: hidden;
+            background: #000;
+        }
+
+        .scene-content {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .scene-container.fullscreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            padding-bottom: 0;
+        }
+
+        @media (max-width: 768px) {
+            .scene-wrapper {
+                padding: 10px 0;
+            }
+            
+            .controls {
+                top: 10px;
+                left: 10px;
+                padding: 15px;
+                font-size: 10px;
+            }
+            
+            .controls h3 {
+                font-size: 18px;
+                margin-bottom: 10px;
+            }
+            
+            .control-item input[type="range"] {
+                width: 150px;
+            }
+        }
+
+        .background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('background.jpg');
+            background-size: cover;
+            background-position: center;
+            filter: brightness(0.7) blur(3px);
+            transform-origin: center;
+        }
+
+        .component {
+            position: absolute;
+            transition: filter 0.3s ease;
+            will-change: transform;
+            transform-origin: center;
+        }
+
+        .component img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        /* Depth-based styling */
+        .depth-back {
+            filter: brightness(0.6) contrast(0.8) blur(2px);
+            opacity: 0.7;
+        }
+
+        .depth-mid {
+            filter: brightness(0.85) contrast(0.9) blur(0.5px);
+            opacity: 0.9;
+        }
+
+        .depth-front {
+            filter: brightness(1.1) contrast(1.1) drop-shadow(0 10px 30px rgba(0, 0, 0, 0.6));
+            opacity: 1;
+        }
+
+        .component:hover {
+            filter: brightness(1.2) contrast(1.15) drop-shadow(0 15px 40px rgba(255, 255, 255, 0.3)) !important;
+            z-index: 9999 !important;
+        }
+
+        .controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(10, 10, 10, 0.9);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            z-index: 10000;
+            backdrop-filter: blur(10px);
+        }
+
+        .controls h3 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 24px;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+            color: #00ff88;
+            text-transform: uppercase;
+        }
+
+        .control-item {
+            margin-bottom: 12px;
+        }
+
+        .control-item label {
+            display: block;
+            font-size: 11px;
+            margin-bottom: 5px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .control-item input[type="range"] {
+            width: 200px;
+            accent-color: #00ff88;
+        }
+
+        .control-item input[type="checkbox"] {
+            margin-right: 8px;
+            accent-color: #00ff88;
+        }
+
+        .info {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(10, 10, 10, 0.9);
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            font-size: 11px;
+            color: #888;
+            backdrop-filter: blur(10px);
+        }
+
+        .info strong {
+            color: #00ff88;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .component {
+            animation: fadeIn 0.8s ease forwards;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h3>Parallax Controls</h3>
+        <div class="control-item">
+            <label>Parallax Intensity</label>
+            <input type="range" id="intensity" min="0" max="100" value="50">
+        </div>
+        <div class="control-item">
+            <label>Depth Separation</label>
+            <input type="range" id="separation" min="0" max="100" value="50">
+        </div>
+        <div class="control-item">
+            <input type="checkbox" id="autoRotate">
+            <label style="display: inline;">Auto Rotate</label>
+        </div>
+        <div class="control-item">
+            <button id="fullscreenBtn" style="width: 100%; padding: 8px; background: #00ff88; color: #0a0a0a; border: none; border-radius: 4px; cursor: pointer; font-family: 'Space Mono', monospace; font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 1px;">Toggle Fullscreen</button>
+        </div>
+    </div>
+
+    <div class="info">
+        <strong>Components:</strong> 64 | <strong>Move your mouse</strong> to see parallax depth effect
+    </div>
+
+    <div class="scene-wrapper">
+        <div class="scene-container" id="scene">
+            <div class="scene-content">
+                <div class="background" data-depth="0.2"></div>
+                
+        <div class="component depth-back" 
+             data-depth="0.00"
+             style="left: 12.66%; 
+                    top: 0.77%; 
+                    width: 9.06%; 
+                    height: 1.45%;
+                    z-index: 0;
+                    animation-delay: 0.00s;">
+            <img src="components/component_39.png" alt="Component 39">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.02"
+             style="left: 65.31%; 
+                    top: 4.61%; 
+                    width: 15.62%; 
+                    height: 2.46%;
+                    z-index: 1;
+                    animation-delay: 0.05s;">
+            <img src="components/component_42.png" alt="Component 42">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.03"
+             style="left: 0.62%; 
+                    top: 0.00%; 
+                    width: 98.02%; 
+                    height: 5.74%;
+                    z-index: 2;
+                    animation-delay: 0.10s;">
+            <img src="components/component_60.png" alt="Component 60">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.05"
+             style="left: 18.28%; 
+                    top: 4.69%; 
+                    width: 18.33%; 
+                    height: 2.38%;
+                    z-index: 3;
+                    animation-delay: 0.15s;">
+            <img src="components/component_46.png" alt="Component 46">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.06"
+             style="left: 31.25%; 
+                    top: 4.50%; 
+                    width: 37.29%; 
+                    height: 3.15%;
+                    z-index: 4;
+                    animation-delay: 0.20s;">
+            <img src="components/component_29.png" alt="Component 29">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.08"
+             style="left: 77.45%; 
+                    top: 4.89%; 
+                    width: 21.46%; 
+                    height: 3.18%;
+                    z-index: 5;
+                    animation-delay: 0.25s;">
+            <img src="components/component_51.png" alt="Component 51">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.10"
+             style="left: 0.57%; 
+                    top: 4.99%; 
+                    width: 20.68%; 
+                    height: 3.05%;
+                    z-index: 6;
+                    animation-delay: 0.30s;">
+            <img src="components/component_47.png" alt="Component 47">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.11"
+             style="left: 0.99%; 
+                    top: 4.50%; 
+                    width: 97.66%; 
+                    height: 3.64%;
+                    z-index: 7;
+                    animation-delay: 0.35s;">
+            <img src="components/component_50.png" alt="Component 50">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.13"
+             style="left: 9.11%; 
+                    top: 6.79%; 
+                    width: 19.69%; 
+                    height: 3.31%;
+                    z-index: 8;
+                    animation-delay: 0.40s;">
+            <img src="components/component_44.png" alt="Component 44">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.14"
+             style="left: 9.27%; 
+                    top: 6.76%; 
+                    width: 19.64%; 
+                    height: 4.78%;
+                    z-index: 9;
+                    animation-delay: 0.45s;">
+            <img src="components/component_4.png" alt="Component 4">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.16"
+             style="left: 81.72%; 
+                    top: 7.06%; 
+                    width: 14.17%; 
+                    height: 6.12%;
+                    z-index: 10;
+                    animation-delay: 0.50s;">
+            <img src="components/component_35.png" alt="Component 35">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.17"
+             style="left: 66.67%; 
+                    top: 12.35%; 
+                    width: 9.64%; 
+                    height: 1.31%;
+                    z-index: 11;
+                    animation-delay: 0.55s;">
+            <img src="components/component_37.png" alt="Component 37">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.19"
+             style="left: 37.08%; 
+                    top: 11.55%; 
+                    width: 23.12%; 
+                    height: 2.58%;
+                    z-index: 12;
+                    animation-delay: 0.60s;">
+            <img src="components/component_12.png" alt="Component 12">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.21"
+             style="left: 20.89%; 
+                    top: 12.76%; 
+                    width: 16.77%; 
+                    height: 1.50%;
+                    z-index: 13;
+                    animation-delay: 0.65s;">
+            <img src="components/component_20.png" alt="Component 20">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.22"
+             style="left: 21.35%; 
+                    top: 11.59%; 
+                    width: 46.46%; 
+                    height: 3.63%;
+                    z-index: 14;
+                    animation-delay: 0.70s;">
+            <img src="components/component_19.png" alt="Component 19">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.24"
+             style="left: 29.74%; 
+                    top: 13.32%; 
+                    width: 38.07%; 
+                    height: 1.91%;
+                    z-index: 15;
+                    animation-delay: 0.75s;">
+            <img src="components/component_22.png" alt="Component 22">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.25"
+             style="left: 75.16%; 
+                    top: 15.36%; 
+                    width: 10.26%; 
+                    height: 1.67%;
+                    z-index: 16;
+                    animation-delay: 0.80s;">
+            <img src="components/component_13.png" alt="Component 13">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.27"
+             style="left: 3.54%; 
+                    top: 10.38%; 
+                    width: 16.61%; 
+                    height: 13.29%;
+                    z-index: 17;
+                    animation-delay: 0.85s;">
+            <img src="components/component_48.png" alt="Component 48">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.29"
+             style="left: 38.44%; 
+                    top: 16.86%; 
+                    width: 21.35%; 
+                    height: 2.90%;
+                    z-index: 18;
+                    animation-delay: 0.90s;">
+            <img src="components/component_49.png" alt="Component 49">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.30"
+             style="left: 72.66%; 
+                    top: 18.29%; 
+                    width: 10.10%; 
+                    height: 1.88%;
+                    z-index: 19;
+                    animation-delay: 0.95s;">
+            <img src="components/component_30.png" alt="Component 30">
+        </div>
+
+        <div class="component depth-back" 
+             data-depth="0.32"
+             style="left: 36.77%; 
+                    top: 16.87%; 
+                    width: 23.85%; 
+                    height: 6.69%;
+                    z-index: 20;
+                    animation-delay: 1.00s;">
+            <img src="components/component_21.png" alt="Component 21">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.33"
+             style="left: 36.61%; 
+                    top: 19.28%; 
+                    width: 24.69%; 
+                    height: 3.37%;
+                    z-index: 21;
+                    animation-delay: 1.05s;">
+            <img src="components/component_56.png" alt="Component 56">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.35"
+             style="left: 37.50%; 
+                    top: 21.74%; 
+                    width: 28.39%; 
+                    height: 2.01%;
+                    z-index: 22;
+                    animation-delay: 1.10s;">
+            <img src="components/component_45.png" alt="Component 45">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.37"
+             style="left: 3.80%; 
+                    top: 6.33%; 
+                    width: 92.19%; 
+                    height: 18.00%;
+                    z-index: 23;
+                    animation-delay: 1.15s;">
+            <img src="components/component_52.png" alt="Component 52">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.38"
+             style="left: 30.89%; 
+                    top: 23.66%; 
+                    width: 7.92%; 
+                    height: 2.86%;
+                    z-index: 24;
+                    animation-delay: 1.20s;">
+            <img src="components/component_41.png" alt="Component 41">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.40"
+             style="left: 30.78%; 
+                    top: 23.80%; 
+                    width: 40.00%; 
+                    height: 3.94%;
+                    z-index: 25;
+                    animation-delay: 1.25s;">
+            <img src="components/component_61.png" alt="Component 61">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.41"
+             style="left: 0.99%; 
+                    top: 24.38%; 
+                    width: 17.19%; 
+                    height: 3.68%;
+                    z-index: 26;
+                    animation-delay: 1.30s;">
+            <img src="components/component_14.png" alt="Component 14">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.43"
+             style="left: 82.50%; 
+                    top: 24.54%; 
+                    width: 15.89%; 
+                    height: 3.45%;
+                    z-index: 27;
+                    animation-delay: 1.35s;">
+            <img src="components/component_59.png" alt="Component 59">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.44"
+             style="left: 43.91%; 
+                    top: 26.26%; 
+                    width: 12.14%; 
+                    height: 1.83%;
+                    z-index: 28;
+                    animation-delay: 1.40s;">
+            <img src="components/component_24.png" alt="Component 24">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.46"
+             style="left: 6.09%; 
+                    top: 22.83%; 
+                    width: 85.00%; 
+                    height: 5.08%;
+                    z-index: 29;
+                    animation-delay: 1.45s;">
+            <img src="components/component_18.png" alt="Component 18">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.48"
+             style="left: 75.94%; 
+                    top: 28.67%; 
+                    width: 17.14%; 
+                    height: 2.92%;
+                    z-index: 30;
+                    animation-delay: 1.50s;">
+            <img src="components/component_23.png" alt="Component 23">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.49"
+             style="left: 44.90%; 
+                    top: 29.55%; 
+                    width: 10.31%; 
+                    height: 1.60%;
+                    z-index: 31;
+                    animation-delay: 1.55s;">
+            <img src="components/component_16.png" alt="Component 16">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.51"
+             style="left: 75.78%; 
+                    top: 28.69%; 
+                    width: 17.45%; 
+                    height: 4.11%;
+                    z-index: 32;
+                    animation-delay: 1.60s;">
+            <img src="components/component_11.png" alt="Component 11">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.52"
+             style="left: 81.72%; 
+                    top: 31.35%; 
+                    width: 11.35%; 
+                    height: 1.48%;
+                    z-index: 33;
+                    animation-delay: 1.65s;">
+            <img src="components/component_54.png" alt="Component 54">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.54"
+             style="left: 0.68%; 
+                    top: 0.04%; 
+                    width: 99.06%; 
+                    height: 28.07%;
+                    z-index: 34;
+                    animation-delay: 1.70s;">
+            <img src="components/component_40.png" alt="Component 40">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.56"
+             style="left: 1.04%; 
+                    top: 32.67%; 
+                    width: 12.66%; 
+                    height: 2.38%;
+                    z-index: 35;
+                    animation-delay: 1.75s;">
+            <img src="components/component_9.png" alt="Component 9">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.57"
+             style="left: 38.96%; 
+                    top: 32.23%; 
+                    width: 20.99%; 
+                    height: 4.02%;
+                    z-index: 36;
+                    animation-delay: 1.80s;">
+            <img src="components/component_7.png" alt="Component 7">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.59"
+             style="left: 67.34%; 
+                    top: 32.23%; 
+                    width: 22.55%; 
+                    height: 3.99%;
+                    z-index: 37;
+                    animation-delay: 1.85s;">
+            <img src="components/component_8.png" alt="Component 8">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.60"
+             style="left: 10.36%; 
+                    top: 32.18%; 
+                    width: 21.93%; 
+                    height: 4.10%;
+                    z-index: 38;
+                    animation-delay: 1.90s;">
+            <img src="components/component_10.png" alt="Component 10">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.62"
+             style="left: 1.04%; 
+                    top: 32.17%; 
+                    width: 31.30%; 
+                    height: 4.12%;
+                    z-index: 39;
+                    animation-delay: 1.95s;">
+            <img src="components/component_34.png" alt="Component 34">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.63"
+             style="left: 67.24%; 
+                    top: 32.22%; 
+                    width: 32.29%; 
+                    height: 4.70%;
+                    z-index: 40;
+                    animation-delay: 2.00s;">
+            <img src="components/component_36.png" alt="Component 36">
+        </div>
+
+        <div class="component depth-mid" 
+             data-depth="0.65"
+             style="left: 80.73%; 
+                    top: 34.79%; 
+                    width: 18.75%; 
+                    height: 2.13%;
+                    z-index: 41;
+                    animation-delay: 2.05s;">
+            <img src="components/component_32.png" alt="Component 32">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.67"
+             style="left: 39.27%; 
+                    top: 37.83%; 
+                    width: 20.99%; 
+                    height: 4.14%;
+                    z-index: 42;
+                    animation-delay: 2.10s;">
+            <img src="components/component_5.png" alt="Component 5">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.68"
+             style="left: 10.31%; 
+                    top: 37.82%; 
+                    width: 22.40%; 
+                    height: 4.16%;
+                    z-index: 43;
+                    animation-delay: 2.15s;">
+            <img src="components/component_1.png" alt="Component 1">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.70"
+             style="left: 67.50%; 
+                    top: 37.83%; 
+                    width: 22.40%; 
+                    height: 4.15%;
+                    z-index: 44;
+                    animation-delay: 2.20s;">
+            <img src="components/component_6.png" alt="Component 6">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.71"
+             style="left: 0.73%; 
+                    top: 28.15%; 
+                    width: 98.91%; 
+                    height: 18.71%;
+                    z-index: 45;
+                    animation-delay: 2.25s;">
+            <img src="components/component_64.png" alt="Component 64">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.73"
+             style="left: 35.83%; 
+                    top: 48.88%; 
+                    width: 28.49%; 
+                    height: 4.39%;
+                    z-index: 46;
+                    animation-delay: 2.30s;">
+            <img src="components/component_15.png" alt="Component 15">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.75"
+             style="left: 31.98%; 
+                    top: 48.25%; 
+                    width: 36.04%; 
+                    height: 5.61%;
+                    z-index: 47;
+                    animation-delay: 2.35s;">
+            <img src="components/component_3.png" alt="Component 3">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.76"
+             style="left: 46.67%; 
+                    top: 54.64%; 
+                    width: 6.09%; 
+                    height: 1.01%;
+                    z-index: 48;
+                    animation-delay: 2.40s;">
+            <img src="components/component_57.png" alt="Component 57">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.78"
+             style="left: 41.93%; 
+                    top: 63.87%; 
+                    width: 17.03%; 
+                    height: 1.30%;
+                    z-index: 49;
+                    animation-delay: 2.45s;">
+            <img src="components/component_53.png" alt="Component 53">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.79"
+             style="left: 41.20%; 
+                    top: 63.04%; 
+                    width: 18.28%; 
+                    height: 3.36%;
+                    z-index: 50;
+                    animation-delay: 2.50s;">
+            <img src="components/component_43.png" alt="Component 43">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.81"
+             style="left: 20.36%; 
+                    top: 61.28%; 
+                    width: 59.53%; 
+                    height: 7.22%;
+                    z-index: 51;
+                    animation-delay: 2.55s;">
+            <img src="components/component_33.png" alt="Component 33">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.83"
+             style="left: 0.99%; 
+                    top: 47.03%; 
+                    width: 98.70%; 
+                    height: 23.59%;
+                    z-index: 52;
+                    animation-delay: 2.60s;">
+            <img src="components/component_31.png" alt="Component 31">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.84"
+             style="left: 35.68%; 
+                    top: 71.79%; 
+                    width: 28.91%; 
+                    height: 4.52%;
+                    z-index: 53;
+                    animation-delay: 2.65s;">
+            <img src="components/component_27.png" alt="Component 27">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.86"
+             style="left: 32.40%; 
+                    top: 71.11%; 
+                    width: 35.36%; 
+                    height: 5.61%;
+                    z-index: 54;
+                    animation-delay: 2.70s;">
+            <img src="components/component_17.png" alt="Component 17">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.87"
+             style="left: 11.30%; 
+                    top: 73.97%; 
+                    width: 9.27%; 
+                    height: 2.34%;
+                    z-index: 55;
+                    animation-delay: 2.75s;">
+            <img src="components/component_62.png" alt="Component 62">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.89"
+             style="left: 67.03%; 
+                    top: 74.83%; 
+                    width: 10.05%; 
+                    height: 1.95%;
+                    z-index: 56;
+                    animation-delay: 2.80s;">
+            <img src="components/component_58.png" alt="Component 58">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.90"
+             style="left: 21.67%; 
+                    top: 74.87%; 
+                    width: 15.00%; 
+                    height: 1.93%;
+                    z-index: 57;
+                    animation-delay: 2.85s;">
+            <img src="components/component_38.png" alt="Component 38">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.92"
+             style="left: 1.35%; 
+                    top: 75.32%; 
+                    width: 12.45%; 
+                    height: 2.50%;
+                    z-index: 58;
+                    animation-delay: 2.90s;">
+            <img src="components/component_63.png" alt="Component 63">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.94"
+             style="left: 73.91%; 
+                    top: 77.68%; 
+                    width: 11.93%; 
+                    height: 2.59%;
+                    z-index: 59;
+                    animation-delay: 2.95s;">
+            <img src="components/component_55.png" alt="Component 55">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.95"
+             style="left: 0.68%; 
+                    top: 70.52%; 
+                    width: 98.85%; 
+                    height: 17.46%;
+                    z-index: 60;
+                    animation-delay: 3.00s;">
+            <img src="components/component_26.png" alt="Component 26">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.97"
+             style="left: 36.09%; 
+                    top: 89.28%; 
+                    width: 28.54%; 
+                    height: 4.43%;
+                    z-index: 61;
+                    animation-delay: 3.05s;">
+            <img src="components/component_25.png" alt="Component 25">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="0.98"
+             style="left: 32.45%; 
+                    top: 88.78%; 
+                    width: 35.42%; 
+                    height: 5.43%;
+                    z-index: 62;
+                    animation-delay: 3.10s;">
+            <img src="components/component_2.png" alt="Component 2">
+        </div>
+
+        <div class="component depth-front" 
+             data-depth="1.00"
+             style="left: 1.15%; 
+                    top: 87.92%; 
+                    width: 98.33%; 
+                    height: 11.84%;
+                    z-index: 63;
+                    animation-delay: 3.15s;">
+            <img src="components/component_28.png" alt="Component 28">
+        </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const scene = document.getElementById('scene');
+        const background = document.querySelector('.background');
+        const components = document.querySelectorAll('.component');
+        const intensitySlider = document.getElementById('intensity');
+        const separationSlider = document.getElementById('separation');
+        const autoRotateCheck = document.getElementById('autoRotate');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        
+        let mouseX = 0.5;
+        let mouseY = 0.5;
+        let currentX = 0.5;
+        let currentY = 0.5;
+        let intensity = 0.5;
+        let separation = 0.5;
+        let autoRotate = false;
+        let autoRotateAngle = 0;
+
+        intensitySlider.addEventListener('input', (e) => {
+            intensity = e.target.value / 100;
+        });
+
+        separationSlider.addEventListener('input', (e) => {
+            separation = e.target.value / 100;
+        });
+
+        autoRotateCheck.addEventListener('change', (e) => {
+            autoRotate = e.target.checked;
+        });
+
+        fullscreenBtn.addEventListener('click', () => {
+            scene.classList.toggle('fullscreen');
+        });
+
+        scene.addEventListener('mousemove', (e) => {
+            const rect = scene.getBoundingClientRect();
+            mouseX = (e.clientX - rect.left) / rect.width;
+            mouseY = (e.clientY - rect.top) / rect.height;
+        });
+
+        scene.addEventListener('mouseleave', () => {
+            mouseX = 0.5;
+            mouseY = 0.5;
+        });
+
+        function animate() {
+            // Smooth interpolation
+            currentX += (mouseX - currentX) * 0.1;
+            currentY += (mouseY - currentY) * 0.1;
+
+            if (autoRotate) {
+                autoRotateAngle += 0.005;
+                currentX = 0.5 + Math.cos(autoRotateAngle) * 0.3;
+                currentY = 0.5 + Math.sin(autoRotateAngle) * 0.3;
+            }
+
+            const offsetX = (currentX - 0.5) * 100 * intensity;
+            const offsetY = (currentY - 0.5) * 100 * intensity;
+
+            // Update background
+            const bgDepth = 0.2;
+            background.style.transform = `translate(${offsetX * bgDepth}px, ${offsetY * bgDepth}px) scale(1.1)`;
+
+            // Update components
+            components.forEach((component) => {
+                const depth = parseFloat(component.dataset.depth);
+                const depthMultiplier = 1 + (depth * separation);
+                
+                const x = offsetX * depth * depthMultiplier;
+                const y = offsetY * depth * depthMultiplier;
+                const scale = 1 + (depth * 0.05 * separation);
+                
+                component.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
